@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>文献阅读研究实验</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&family=Noto+Sans+SC:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="summaries.js"></script>
+<script src="articles.js"></script>
+<script src="quiz.js"></script>
+<script src="questions.js"></script>
+<style>
+:root {
+  --ink: #1a1a2e;
+  --ink-light: #2d2d4a;
+  --paper: #f7f4ef;
+  --paper-dark: #ede9e1;
+  --accent: #c4432a;
+  --muted: #7a7a8c;
+  --muted-light: #b8b8c8;
+  --border: #d4cfca;
+  --success: #2d6a4f;
+  --ai-bg: #eef2ff;
+  --ai-border: #6674cc;
+  --serif: 'Noto Serif SC', serif;
+  --sans: 'Noto Sans SC', sans-serif;
+  --mono: 'JetBrains Mono', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: var(--paper); color: var(--ink); min-height: 100vh; line-height: 1.7; }
+
+/* ── Top bar ── */
+.top-bar {
+  background: var(--ink); color: var(--paper);
+  padding: 11px 32px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 200; border-bottom: 3px solid var(--accent);
+  height: 52px;
+}
+.top-title { font-family: var(--serif); font-size: 14px; letter-spacing: 0.06em; }
+.top-right { display: flex; align-items: center; gap: 14px; }
+.phase-lbl { font-family: var(--mono); font-size: 11px; color: var(--muted-light); letter-spacing: 0.12em; text-transform: uppercase; }
+.timer-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--mono); font-size: 12px;
+  background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+  padding: 4px 11px; border-radius: 20px; color: var(--paper);
+}
+.timer-badge.warn { background: rgba(245,158,11,0.2); border-color: #f59e0b; color: #fcd34d; }
+.t-tick { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; animation: blink 1s infinite; flex-shrink: 0; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.25} }
+.rpips { display: flex; align-items: center; gap: 5px; }
+.rpip { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.18); transition: all 0.3s; }
+.rpip.active { background: var(--accent); transform: scale(1.5); }
+.rpip.done { background: rgba(255,255,255,0.65); }
+
+/* ── Single-column layout (upload / intro / idea / done) ── */
+.main-center { display: flex; justify-content: center; padding: 48px 24px; min-height: calc(100vh - 52px); }
+.card {
+  background: white; border: 1px solid var(--border); border-radius: 4px;
+  box-shadow: 0 2px 24px rgba(26,26,46,0.07);
+  width: 100%; max-width: 820px; padding: 48px;
+  animation: fadeUp 0.35s ease both;
+}
+
+/* ── Two-column layout (reading + questioning) ── */
+.split-layout {
+  display: none; /* shown via JS */
+  height: calc(100vh - 52px);
+  overflow: hidden;
+}
+.split-left {
+  width: 50%; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: white;
+}
+.split-right {
+  width: 50%; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--paper);
+}
+.split-layout.active { display: flex; }
+
+/* ── Left panel: summary strip + article text viewer ── */
+.summary-strip {
+  background: var(--ai-bg); border-bottom: 1px solid var(--ai-border);
+  flex-shrink: 0;
+}
+.summary-strip-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; cursor: pointer; user-select: none;
+}
+.summary-strip-label {
+  font-family: var(--mono); font-size: 11px; color: var(--ai-border);
+  letter-spacing: 0.1em; display: flex; align-items: center; gap: 6px;
+}
+.ai-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ai-border); flex-shrink: 0; }
+.summary-toggle-btn {
+  font-family: var(--mono); font-size: 11px; color: var(--ai-border);
+  background: none; border: none; cursor: pointer; padding: 2px 6px;
+  border-radius: 2px; transition: background 0.15s;
+}
+.summary-toggle-btn:hover { background: rgba(102,116,204,0.12); }
+.summary-body {
+  padding: 0 16px; max-height: 0; overflow: hidden;
+  transition: max-height 0.35s ease, padding 0.35s ease;
+  font-size: 13.5px; line-height: 1.75; color: var(--ink);
+}
+.summary-body.open { max-height: 320px; overflow-y: auto; padding: 12px 16px 14px; }
+.summary-body::-webkit-scrollbar { width: 3px; }
+.summary-body::-webkit-scrollbar-thumb { background: var(--ai-border); border-radius: 2px; }
+.summary-thinking { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+/* ── Article text viewer ── */
+.article-viewer {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  padding: 28px 32px; background: white;
+}
+.article-viewer::-webkit-scrollbar { width: 5px; }
+.article-viewer::-webkit-scrollbar-thumb { background: var(--muted-light); border-radius: 3px; }
+.article-title-bar {
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+  letter-spacing: 0.1em; margin-bottom: 20px; padding-bottom: 14px;
+  border-bottom: 2px solid var(--ink); text-transform: uppercase;
+}
+.article-title-bar strong {
+  font-family: var(--serif); font-size: 16px; font-weight: 600;
+  color: var(--ink); letter-spacing: 0; text-transform: none;
+  display: block; margin-top: 5px;
+}
+.article-text {
+  font-family: var(--serif); font-size: 15px; line-height: 2;
+  color: var(--ink); white-space: pre-wrap; word-break: break-word;
+}
+
+/* ── Right panel: questioning ── */
+.q-panel {
+  flex: 1; overflow-y: auto; padding: 24px;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.q-panel::-webkit-scrollbar { width: 4px; }
+.q-panel::-webkit-scrollbar-thumb { background: var(--muted-light); border-radius: 2px; }
+
+.q-panel-header { flex-shrink: 0; padding: 16px 24px; background: white; border-bottom: 1px solid var(--border); }
+.q-panel-title { font-family: var(--serif); font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+.q-bar { display: flex; gap: 4px; margin-bottom: 4px; }
+.q-pip { flex: 1; height: 3px; border-radius: 2px; background: var(--border); transition: background 0.3s; }
+.q-pip.active { background: var(--accent); }
+.q-pip.done { background: var(--success); }
+.q-counter { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+/* History items */
+.q-hi { border: 1px solid var(--border); border-radius: 4px; overflow: hidden; background: white; flex-shrink: 0; }
+.q-hi-q { background: var(--paper-dark); padding: 9px 13px; font-size: 13.5px; font-weight: 500; display: flex; gap: 9px; }
+.q-hi-n { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 18px; padding-top: 2px; }
+.q-hi-a { padding: 11px 13px; font-size: 13.5px; line-height: 1.75; color: #333; white-space: pre-wrap; }
+
+/* Current question input */
+.q-current { background: white; border: 1px solid var(--border); border-radius: 4px; padding: 16px; flex-shrink: 0; }
+.q-input-lbl { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 7px; }
+textarea {
+  width: 100%; padding: 10px 12px;
+  border: 1.5px solid var(--border); border-radius: 3px;
+  font-family: var(--sans); font-size: 14px; color: var(--ink);
+  resize: vertical; line-height: 1.6; background: white; transition: border-color 0.2s;
+}
+textarea:focus { outline: none; border-color: var(--ai-border); }
+textarea::placeholder { color: var(--muted-light); }
+.q-submit-row { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+
+/* AI answer in q panel */
+.ai-box { border: 1.5px solid var(--ai-border); border-radius: 4px; overflow: hidden; flex-shrink: 0; animation: fadeUp 0.3s ease; }
+.ai-box-hd { background: var(--ai-bg); border-bottom: 1px solid var(--ai-border); padding: 8px 13px; display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--ai-border); letter-spacing: 0.1em; }
+.ai-body { padding: 14px; font-size: 14px; line-height: 1.8; color: var(--ink); white-space: pre-wrap; background: white; }
+.ai-thinking { padding: 14px; font-family: var(--mono); font-size: 12px; color: var(--muted); background: white; }
+
+/* proceed bar at bottom of right panel */
+.q-proceed-bar { flex-shrink: 0; padding: 14px 24px; background: white; border-top: 1px solid var(--border); }
+
+/* ── Generic ── */
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.tag { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 0.16em; text-transform: uppercase; margin-bottom: 10px; }
+h1 { font-family: var(--serif); font-size: 26px; font-weight: 600; line-height: 1.4; margin-bottom: 12px; }
+h2 { font-family: var(--serif); font-size: 20px; font-weight: 600; margin-bottom: 14px; }
+p { color: #444; font-size: 15px; margin-bottom: 10px; }
+.divider { height: 1px; background: var(--border); margin: 24px 0; }
+.muted { color: var(--muted); font-size: 13px; }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 22px; border: none; border-radius: 3px;
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  cursor: pointer; transition: all 0.2s;
+}
+.btn-primary { background: var(--ink); color: white; }
+.btn-primary:hover:not(:disabled) { background: var(--ink-light); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(26,26,46,0.2); }
+.btn-accent { background: var(--accent); color: white; }
+.btn-accent:hover:not(:disabled) { background: #a93520; }
+.btn-sm { padding: 8px 16px; font-size: 13px; }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn-row { display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap; align-items: center; }
+
+/* modal */
+.overlay { position: fixed; inset: 0; background: rgba(26,26,46,0.75); display: flex; align-items: center; justify-content: center; z-index: 300; backdrop-filter: blur(4px); }
+.modal { background: white; border-radius: 4px; padding: 40px; width: 100%; max-width: 500px; box-shadow: 0 16px 48px rgba(0,0,0,0.25); }
+.form-group { margin-bottom: 16px; }
+.form-label { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 6px; }
+.form-input { width: 100%; padding: 10px 13px; border: 1.5px solid var(--border); border-radius: 3px; font-family: var(--sans); font-size: 14px; color: var(--ink); transition: border-color 0.2s; background: white; }
+.form-input:focus { outline: none; border-color: var(--ai-border); }
+.info-box { background: var(--ai-bg); border: 1px solid var(--ai-border); border-radius: 3px; padding: 12px 15px; font-size: 13px; color: var(--ink-light); margin-top: 14px; line-height: 1.6; }
+
+/* upload */
+.upload-zone { border: 2px dashed var(--border); border-radius: 4px; padding: 36px 24px; text-align: center; transition: all 0.2s; cursor: pointer; position: relative; }
+.upload-zone:hover, .upload-zone.drag { border-color: var(--ai-border); background: var(--ai-bg); }
+.upload-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.file-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.fi { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 3px; border: 1.5px solid var(--border); background: white; font-size: 14px; }
+.fi.ready { border-color: var(--success); background: #f0faf5; }
+.fi.loading { border-color: var(--ai-border); background: var(--ai-bg); }
+.fi.error { border-color: var(--accent); background: #fff5f4; }
+.fi-num { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 22px; }
+.fi-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-st { font-size: 12px; font-family: var(--mono); }
+.fi-st.ok { color: var(--success); }
+.fi-st.err { color: var(--accent); }
+
+/* round nav */
+.round-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 20px; }
+.rp { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; color: var(--muted); transition: all 0.2s; }
+.rp.active { border-color: var(--ink); background: var(--ink); color: white; }
+.rp.done { border-color: var(--success); color: var(--success); background: #e8f5e9; }
+.rp-line { flex: 1; height: 1px; background: var(--border); }
+
+/* idea */
+.idea-bl { margin-bottom: 22px; }
+.idea-lbl { font-family: var(--mono); font-size: 11px; color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; }
+.idea-hint { font-size: 13px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+.wc { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; margin-top: 4px; }
+.wc.ok { color: var(--success); }
+.no-ai { background: #fff8e1; border: 1px solid #f6d860; border-radius: 3px; padding: 11px 15px; font-size: 13px; color: #7a5c00; margin-bottom: 20px; }
+
+/* stats */
+.stat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; margin: 22px 0; }
+.stat-item { background: var(--paper); border: 1px solid var(--border); border-radius: 3px; padding: 16px; text-align: center; }
+.stat-num { font-family: var(--serif); font-size: 26px; font-weight: 700; color: var(--ink); }
+.stat-desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+</style>
+</head>
+<body onload="initConfig()">
+
+<!-- Config Modal -->
+<div class="overlay" id="cfgModal">
+  <div class="modal">
+    <div class="tag">实验配置 · SETUP</div>
+    <h2 style="margin-bottom:20px;">请填写被试信息</h2>
+    <div class="form-group" style="display:none">
+      <label class="form-label">Supabase URL</label>
+      <input class="form-input" id="c-su" type="text" placeholder="https://xxxx.supabase.co">
+    </div>
+    <div class="form-group" style="display:none">
+      <label class="form-label">Supabase Anon Key</label>
+      <input class="form-input" id="c-sk" type="password" placeholder="eyJ...">
+    </div>
+    <div class="form-group" style="display:none">
+      <label class="form-label">DeepSeek API Key</label>
+      <input class="form-input" id="c-dk" type="password" placeholder="sk-...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">被试编号</label>
+      <input class="form-input" id="c-pid" type="text" placeholder="请填写数字" required>
+    </div>
+    <div class="info-box">ℹ 请输入研究员分配给您的被试编号以开始实验。</div>
+    <div class="btn-row"><button class="btn btn-primary" onclick="saveConfig()">确认，开始实验</button></div>
+  </div>
+</div>
+
+<!-- Top Bar -->
+<div class="top-bar" id="topBar" style="display:none">
+  <div class="top-title">文献阅读研究实验</div>
+  <div class="top-right">
+    <span class="phase-lbl" id="phaseLbl">—</span>
+    <div class="rpips">
+      <div class="rpip" id="rp0"></div>
+      <div class="rpip" id="rp1"></div>
+      <div class="rpip" id="rp2"></div>
+      <div class="rpip" id="rp3"></div>
+      <div class="rpip" id="rp4"></div>
+      <div class="rpip" id="rp5"></div>
+      <div class="rpip" id="rp6"></div>
+    </div>
+    <div class="timer-badge" id="timerBadge" style="display:none">
+      <div class="t-tick"></div>
+      <span id="timerDisp">3:00</span>
+    </div>
+  </div>
+</div>
+
+<!-- Single-column pages -->
+<div class="main-center" id="mainCenter" style="display:none">
+  <div class="card" id="card"></div>
+</div>
+
+<!-- Two-column split (reading + questioning) -->
+<div class="split-layout" id="splitLayout">
+  <!-- LEFT: summary + article text -->
+  <div class="split-left">
+    <div class="summary-strip" id="summaryStrip">
+      <div class="summary-strip-header" onclick="toggleSummary()">
+        <div class="summary-strip-label">
+          <div class="ai-dot"></div>
+          文献总结
+        </div>
+        <button class="summary-toggle-btn" id="summaryToggleBtn">展开 ▾</button>
+      </div>
+      <div class="summary-body" id="summaryBody">
+        <span class="summary-thinking">加载中…</span>
+      </div>
+    </div>
+    <div class="article-viewer" id="articleViewer">
+      <div class="article-title-bar" id="articleTitleBar"></div>
+      <div class="article-text" id="articleText"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: questioning -->
+  <div class="split-right">
+    <div class="q-panel-header">
+      <div class="q-panel-title" id="qPanelTitle">提问阶段</div>
+      <div class="q-bar" id="qBar"></div>
+      <div class="q-counter" id="qCounter"></div>
+    </div>
+    <div class="q-panel" id="qPanel"></div>
+    <div class="q-proceed-bar" id="qProceedBar" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+// ── Config ──────────────────────────────────────
+const CFG = { 
+  su: '', 
+  sk: '', 
+  aiKey: '', 
+  aiBaseUrl: '', 
+  aiModel: '', 
+  pid: '001' 
+};
+
+function initConfig() {
+  // Pre-fill from config.js if available
+  if(typeof EXPERIMENT_CONFIG !== 'undefined') {
+    if(EXPERIMENT_CONFIG.supabaseUrl) document.getElementById('c-su').value = EXPERIMENT_CONFIG.supabaseUrl;
+    if(EXPERIMENT_CONFIG.supabaseKey) document.getElementById('c-sk').value = EXPERIMENT_CONFIG.supabaseKey;
+    if(EXPERIMENT_CONFIG.aiKey) document.getElementById('c-dk').value = EXPERIMENT_CONFIG.aiKey;
+  }
+}
+
+function saveConfig() {
+  CFG.su  = document.getElementById('c-su').value.trim();
+  CFG.sk  = document.getElementById('c-sk').value.trim();
+  CFG.aiKey = document.getElementById('c-dk').value.trim();
+  CFG.pid = document.getElementById('c-pid').value.trim();
+
+  // Determine experiment mode based on PID ending digit
+  const lastDigit = parseInt(CFG.pid.slice(-1));
+  if (!isNaN(lastDigit)) {
+    // Mode 2 if ends with 1, 3, 5, 7, 9
+    S.expMode = (lastDigit % 2 !== 0) ? 2 : 1;
+  } else {
+    S.expMode = 1; // Default to mode 1 if no digit
+  }
+  console.log('Experiment Mode:', S.expMode);
+
+  // Also sync other fields from EXPERIMENT_CONFIG if available
+  if(typeof EXPERIMENT_CONFIG !== 'undefined') {
+    CFG.aiBaseUrl = EXPERIMENT_CONFIG.aiBaseUrl || 'https://api.deepseek.com/chat/completions';
+    CFG.aiModel = EXPERIMENT_CONFIG.aiModel || 'deepseek-chat';
+  } else {
+    CFG.aiBaseUrl = 'https://api.deepseek.com/chat/completions';
+    CFG.aiModel = 'deepseek-chat';
+  }
+
+  if (!CFG.pid) { alert('请填写被试编号'); return; }
+  if (!CFG.su || !CFG.sk || !CFG.aiKey) { console.warn('Warning: API configurations are missing.'); }
+  document.getElementById('cfgModal').style.display = 'none';
+  document.getElementById('topBar').style.display = 'flex';
+  document.getElementById('mainCenter').style.display = 'flex';
+  loadBuiltinArticles();
+}
+
+// ── State ────────────────────────────────────────
+const S = {
+  round: 0,
+  articles: [],         // [{name, text}]
+  readStart: 0,
+  readTimes: [],
+  qi: 0,
+  questions: [],
+  answers: [],
+  qTimes: [],
+  qStartTime: 0,
+  allSessions: [],      // array of {round, questions, answers, qTimes}
+  
+  // Phase 3 & 4
+   futureDirections: [], // Changed to array for table rows
+   proposal: { question: '', logic: '', design: '' },
+   
+   // Phase 5 & 6
+   quizAnswers: [],
+   deepTestAnswer: '',
+   
+   // Final ID
+   finalPid: '', 
+   
+   // Mode & Questioning
+   expMode: 1,           // 1: Normal, 2: AI Generated Question
+   aiGeneratedQuestion: '',
+  aiQuestionReady: true,
+  aiQTimer: null,
+   isFreeQuestion: false,
+  awaitingReadDone: false,
+  localLogs: [],
+   
+   // Timing & UI
+  timerIv: null,
+  timerSec: 0,
+  minWaitIv: null,      // for 5s min timer
+  summaryOpen: false,
+};
+
+// ── Layout toggle ────────────────────────────────
+function showSplit() {
+  document.getElementById('mainCenter').style.display = 'none';
+  document.getElementById('splitLayout').className = 'split-layout active';
+}
+function showCenter() {
+  document.getElementById('splitLayout').className = 'split-layout';
+  document.getElementById('mainCenter').style.display = 'flex';
+}
+
+// ── Generic helpers ──────────────────────────────
+function setCard(html) {
+  const c = document.getElementById('card');
+  c.style.animation = 'none'; c.offsetHeight;
+  c.style.animation = 'fadeUp 0.35s ease both';
+  c.innerHTML = html;
+}
+function setPhaseLbl(t) { document.getElementById('phaseLbl').textContent = t; }
+function updatePips(a) {
+  for (let i=0;i<7;i++) {
+    const el = document.getElementById(`rp${i}`);
+    if (el) el.className = 'rpip'+(i<a?' done':i===a?' active':'');
+  }
+}
+
+function roundNav(cur) {
+  let h='<div class="round-nav">';
+  for(let i=0;i<7;i++){
+    if(i>0)h+='<div class="rp-line"></div>';
+    const c=i<cur?'done':i===cur?'active':'';
+    h+=`<div class="rp ${c}">${i<cur?'✓':i+1}</div>`;
+  }
+  return h+'</div>';
+}
+
+function startMinWait(sec, btnIds, onDone) {
+     const ids = Array.isArray(btnIds) ? btnIds : [btnIds];
+     const buttons = ids.map(id => document.getElementById(id)).filter(b => b);
+     if (buttons.length === 0) return;
+
+     buttons.forEach(btn => btn.disabled = true);
+     let remaining = sec;
+     const originalTexts = buttons.map(btn => btn.textContent);
+
+     if (S.minWaitIv) clearInterval(S.minWaitIv);
+
+     const updateBtns = () => {
+       if (remaining > 0) {
+         buttons.forEach((btn, i) => {
+           btn.textContent = `${originalTexts[i]} (${remaining}s)`;
+         });
+       } else {
+         buttons.forEach((btn, i) => {
+           btn.textContent = originalTexts[i];
+           btn.disabled = onDone ? true : false; 
+         });
+         clearInterval(S.minWaitIv);
+         S.minWaitIv = null;
+         if (onDone) onDone();
+       }
+     };
+
+     updateBtns();
+     S.minWaitIv = setInterval(() => {
+       remaining--;
+       updateBtns();
+    }, 1000);
+  }
+function startTimer(sec, onDone) {
+  stopTimer();
+  S.timerSec = sec;
+  const badge = document.getElementById('timerBadge');
+  badge.style.display = 'inline-flex'; badge.className = 'timer-badge';
+  function tick() {
+    const m=Math.floor(S.timerSec/60), s=S.timerSec%60;
+    document.getElementById('timerDisp').textContent = `${m}:${s.toString().padStart(2,'0')}`;
+    if(S.timerSec<=30) badge.className='timer-badge warn';
+    if(S.timerSec<=0){ stopTimer(); onDone&&onDone(); return; }
+    S.timerSec--;
+  }
+  tick(); S.timerIv = setInterval(tick,1000);
+}
+function stopTimer(){ clearInterval(S.timerIv); document.getElementById('timerBadge').style.display='none'; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function toggleAIAnswer() {
+  const body = document.getElementById('aiAnswerBody');
+  const label = document.getElementById('aiToggleLabel');
+  const arrow = body.parentElement.querySelector('span:last-child');
+  if (body.style.display === 'none') {
+    body.style.display = 'block';
+    label.textContent = 'AI 回答（点击折叠）';
+    arrow.textContent = '▴';
+  } else {
+    body.style.display = 'none';
+    label.textContent = 'AI 回答（点击展开）';
+    arrow.textContent = '▾';
+  }
+}
+
+// ── Supabase ─────────────────────────────────────
+async function log(event_type, payload) {
+  try {
+    const item = {
+      pid: CFG.pid,
+      condition: 'self_questioning',
+      event_type,
+      payload,
+      created_at: new Date().toISOString(),
+    };
+    S.localLogs.push(item);
+    try {
+      localStorage.setItem(`experiment_local_logs_${CFG.pid}`, JSON.stringify(S.localLogs));
+    } catch (_) {}
+  } catch (_) {}
+  
+  if(!CFG.su||!CFG.sk) return;
+  try {
+    await fetch(`${CFG.su}/rest/v1/experiment_logs`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':CFG.sk,'Authorization':`Bearer ${CFG.sk}`,'Prefer':'return=minimal'},
+      body: JSON.stringify({pid:CFG.pid,condition:'self_questioning',event_type,payload:JSON.stringify(payload),created_at:new Date().toISOString()})
+    });
+  } catch(e){ console.warn('log fail',e); }
+}
+
+// ── LOAD BUILT-IN ARTICLES ───────────────────────
+function loadBuiltinArticles() {
+  if(typeof ARTICLES === 'undefined' || ARTICLES.length < 3) {
+    setPhaseLbl('加载失败'); showCenter();
+    setCard(`
+      <div class="tag">加载失败</div>
+      <h1>文献加载出错</h1>
+      <p>请确认 <code>articles.js</code> 与 <code>index.html</code> 在同一文件夹，且已定义 <code>ARTICLES</code> 数组（包含3篇文献）。</p>
+      <div class="btn-row"><button class="btn btn-primary" onclick="loadBuiltinArticles()">重试</button></div>
+    `);
+    return;
+  }
+  S.articles = ARTICLES.slice(0, 3).map(a => ({ name: a.name, text: a.text }));
+  log('experiment_start', { pid: CFG.pid, files: S.articles.map(a=>a.name) });
+  showIntro();
+}
+
+// ── INTRO ────────────────────────────────────────
+function showIntro() {
+  setPhaseLbl('实验说明'); stopTimer(); showCenter();
+  setCard(`
+    <div class="tag">文献阅读研究实验</div>
+    <h1>欢迎参加本次研究</h1>
+    <div class="divider"></div>
+    <p>感谢你的参与。本次实验共包含 <strong>3篇文献</strong>，你将依次完成以下任务：</p>
+    <div style="background:var(--paper);border:1px solid var(--border);border-radius:4px;padding:20px;margin:20px 0;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:0.1em;">实验流程概览</div>
+      <div style="display:grid;grid-template-columns:auto 1fr auto;gap:12px 16px;font-size:14px;align-items:center;">
+        <span style="font-family:var(--mono);color:var(--accent);">01</span>
+        <span>阅读 3 篇文献（每篇均可参考 AI 总结）</span>
+        <span class="muted">阶段一</span>
+        
+        <span style="font-family:var(--mono);color:var(--accent);">02</span>
+        <span>与 AI 互动提问（每篇 1-2 个问题）</span>
+        <span class="muted">阶段二</span>
+        
+        <span style="font-family:var(--mono);color:var(--accent);">03</span>
+        <span>列出受启发的“未来研究方向”</span>
+        <span class="muted">任务一</span>
+        
+        <span style="font-family:var(--mono);color:var(--accent);">04</span>
+        <span>撰写“研究方案概要”（择优选择）</span>
+        <span class="muted">任务二</span>
+        
+        <span style="font-family:var(--mono);color:var(--accent);">05</span>
+        <span>文献表层理解测试（共 9 题）</span>
+        <span class="muted">测试一</span>
+        
+        <span style="font-family:var(--mono);color:var(--accent);">06</span>
+        <span>深层理解测试（综合三篇文献）</span>
+        <span class="muted">测试二</span>
+      </div>
+    </div>
+    <p class="muted">每个阶段均设有最小停留时间（5秒），请认真完成各项任务。</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="startBtn" onclick="startRound(0)">开始实验 →</button>
+    </div>
+  `);
+  startMinWait(5, 'startBtn');
+}
+
+// ── Article text viewer (no PDF rendering needed) ──
+
+// ── Summary strip ────────────────────────────────
+function toggleSummary() {
+  S.summaryOpen = !S.summaryOpen;
+  document.getElementById('summaryBody').className = 'summary-body' + (S.summaryOpen?' open':'');
+  document.getElementById('summaryToggleBtn').textContent = S.summaryOpen ? '收起 ▴' : '展开 ▾';
+}
+
+function openSummary() {
+  S.summaryOpen = true;
+  document.getElementById('summaryBody').className = 'summary-body open';
+  document.getElementById('summaryToggleBtn').textContent = '收起 ▴';
+}
+
+function loadSummary(roundIdx) {
+  const body = document.getElementById('summaryBody');
+  openSummary();
+  // Read from summaries.js
+  if(typeof SUMMARIES !== 'undefined' && SUMMARIES[roundIdx]) {
+    body.innerHTML = esc(SUMMARIES[roundIdx]).replace(/\n/g,'<br>');
+  } else {
+    body.innerHTML = '<span class="summary-thinking">⚠ 未找到总结，请确认 summaries.js 已正确加载。</span>';
+  }
+}
+
+// ── READING ──────────────────────────────────────
+function startRound(r) {
+  S.round = r;
+  S.readStart = Date.now();
+  S.qi = 0; S.questions = []; S.answers = []; S.qTimes = [];
+  if (S.aiQTimer) { clearTimeout(S.aiQTimer); S.aiQTimer = null; }
+  S.aiQuestionReady = true;
+  updatePips(r);
+  setPhaseLbl(`文献 ${r+1}/3 · 阅读`);
+  showSplit();
+
+  const art = S.articles[r];
+
+  // Render article text in left panel
+  document.getElementById('articleTitleBar').innerHTML =
+    `文献 ${String(r+1).padStart(2,'0')} · 阅读阶段<strong>${esc(art.name)}</strong>`;
+  document.getElementById('articleText').textContent = art.text;
+  document.getElementById('articleViewer').scrollTop = 0;
+
+  // Reset Q panel to reading state
+  document.getElementById('qPanelTitle').textContent = `文献 ${r+1} · 阅读中`;
+  document.getElementById('qBar').innerHTML = '';
+  document.getElementById('qCounter').textContent = '请先阅读左侧文献';
+  document.getElementById('qPanel').innerHTML = `
+    <div style="padding:8px 0;color:var(--muted);font-size:13px;line-height:1.7;">
+      请阅读左侧文献内容，可上下滚动查看全文。<br>
+      也可展开上方"文献总结"获取要点概览。<br>
+      阅读完成后点击下方按钮开始提问。
+    </div>`;
+  document.getElementById('qProceedBar').style.display = 'flex';
+  document.getElementById('qProceedBar').innerHTML = `
+    <button class="btn btn-primary" id="finishReadBtn" onclick="finishRead()" style="width:100%;">已读完，开始提问 →</button>`;
+
+  // Load summary
+  loadSummary(r);
+
+  startMinWait(5, 'finishReadBtn');
+}
+
+function getRecommendedQuestion(roundIdx) {
+  if (typeof RECOMMENDED_QUESTIONS === 'undefined') return '';
+  const entry = RECOMMENDED_QUESTIONS.find(e => e.round === roundIdx) || RECOMMENDED_QUESTIONS[roundIdx];
+  const qs = entry?.questions || [];
+  return (qs[0] || '').trim();
+}
+
+function finishRead() {
+  const elapsed = Math.round((Date.now()-S.readStart)/1000);
+  S.readTimes[S.round] = elapsed;
+  log('reading_done',{round:S.round,read_time_sec:elapsed});
+  
+  if (S.expMode === 2) {
+    const targetQ = getRecommendedQuestion(S.round) || '（未找到推荐问题）';
+    const delayMs = 3000 + Math.floor(Math.random() * 2000);
+    S.aiQuestionReady = false;
+    S.aiGeneratedQuestion = '（AI 思考中…）';
+    if (S.aiQTimer) clearTimeout(S.aiQTimer);
+    S.aiQTimer = setTimeout(() => {
+      S.aiGeneratedQuestion = targetQ;
+      S.aiQuestionReady = true;
+      const qLabel = document.getElementById('aiTargetQ');
+      if (qLabel) qLabel.textContent = targetQ;
+      const qTxt = document.getElementById('qTxt');
+      if (qTxt) qTxt.disabled = false;
+      const askBtn = document.getElementById('askBtn');
+      if (askBtn) askBtn.disabled = true;
+    }, delayMs);
+  }
+  
+  startQuestioning();
+}
+
+// ── QUESTIONING ──────────────────────────────────
+function startQuestioning() {
+  setPhaseLbl(`文献 ${S.round+1}/3 · 提问`);
+  document.getElementById('qProceedBar').style.display = 'none';
+  S.isFreeQuestion = false; // Reset to AI question phase
+  S.awaitingReadDone = false;
+  showQuestion();
+}
+
+function showQuestion() {
+  const qi = S.qi;
+  updateQBar(qi);
+  document.getElementById('qPanelTitle').textContent = `文献 ${S.round+1} · 提问阶段`;
+  
+  if (S.expMode === 2) {
+    if (!S.isFreeQuestion) {
+      document.getElementById('qCounter').textContent = `第 1 步：复刻 AI 问题`;
+    } else {
+      document.getElementById('qCounter').textContent = `第 2 步：自由提问 (可选 0-1 个)`;
+    }
+  } else {
+    document.getElementById('qCounter').textContent = `已提问 ${qi} 个 / 至少 1 个，至多 2 个`;
+  }
+  
+  S.qStartTime = Date.now();
+
+  // Build history
+  const panel = document.getElementById('qPanel');
+  let hist = S.questions.map((q,i)=>`
+    <div class="q-hi">
+      <div class="q-hi-q"><span class="q-hi-n">Q${i+1}</span><span>${esc(q)}</span></div>
+      <div class="q-hi-a">${esc(S.answers[i]||'')}</div>
+    </div>`).join('');
+
+  if (S.expMode === 2 && !S.isFreeQuestion) {
+    // Mode 2, Phase 1: AI Mandatory Question
+    panel.innerHTML = hist + `
+      <div class="q-current" id="qCurrent">
+        <div class="q-input-lbl">请原封不动地输入以下问题以开始互动：</div>
+        <div style="font-size:12px; color:var(--muted); margin:6px 0 10px;">
+          本阶段不允许让 AI 提供研究 Idea 或研究方向。可直接复制粘贴下方问题。若点击“复制问题”后无法粘贴，请手动复制粘贴。
+        </div>
+        <div style="background:rgba(0,111,255,0.05); border:1.5px dashed var(--accent); border-radius:4px; padding:12px; margin-bottom:12px; font-weight:500; color:var(--accent); text-align:center;" id="aiTargetQ">
+          ${esc(S.aiGeneratedQuestion)}
+        </div>
+        <div style="display:flex; justify-content:flex-end; margin:-6px 0 10px;">
+          <button class="btn btn-sm" style="padding:6px 10px;" onclick="copyTargetQuestion()">复制问题</button>
+        </div>
+        <textarea id="qTxt" rows="2" placeholder="在此输入上述问题..."
+          ${S.aiQuestionReady ? '' : 'disabled'}
+          oninput="checkAIQuestionMatch(this.value)"></textarea>
+        <div class="q-submit-row">
+          <button class="btn btn-accent btn-sm" id="askBtn" onclick="submitQ()" disabled>提交 AI 问题</button>
+        </div>
+      </div>
+      <div id="aiArea"></div>`;
+  } else if (S.expMode === 2 && S.isFreeQuestion && S.questions.length < 2) {
+    // Mode 2, Phase 2: Free Question
+    panel.innerHTML = hist + `
+      <div class="q-current" id="qCurrent">
+        <div class="q-input-lbl">您可以额外提出 1 个感兴趣的问题（可选）</div>
+        <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">本阶段不允许让 AI 提供研究 Idea 或研究方向。💡 如果没有其他问题，可直接点击下方“跳过提问”。</div>
+        <textarea id="qTxt" rows="3" placeholder="请输入您的自由提问……"
+          oninput="document.getElementById('askBtn').disabled=!this.value.trim()"></textarea>
+        <div class="q-submit-row" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+          <button class="btn btn-accent btn-sm" id="askBtn" onclick="submitQ()" disabled>提交自由提问</button>
+          <button class="btn btn-sm" style="background:var(--muted); color:white; border:none; border-radius:4px; padding:6px 12px; cursor:pointer;" onclick="finishRound()">跳过，进入下一阶段</button>
+        </div>
+      </div>
+      <div id="aiArea"></div>`;
+  } else if (S.expMode === 1 && qi < 2) {
+    // Mode 1: Normal Questioning
+    panel.innerHTML = hist + `
+      <div class="q-current" id="qCurrent">
+        <div class="q-input-lbl">请输入你的第 ${qi+1} 个问题</div>
+        <div style="font-size:12px;color:var(--accent);margin-bottom:8px;font-weight:500;">💡 请提问与文献相关的问题，以加深对文献的理解。请勿让 AI 提供研究 Idea 或研究方向。</div>
+        <textarea id="qTxt" rows="3" placeholder="请针对这篇文献，提出你感兴趣的问题……"
+          oninput="document.getElementById('askBtn').disabled=!this.value.trim()"></textarea>
+        <div class="q-submit-row">
+          <button class="btn btn-accent btn-sm" id="askBtn" onclick="submitQ()" disabled>提交问题，获取AI回答</button>
+        </div>
+      </div>
+      <div id="aiArea"></div>`;
+  } else {
+    // Finished all questions for this round
+    panel.innerHTML = hist + `<div style="padding:10px; color:var(--muted); font-size:13px;">本篇提问环节已结束。</div>`;
+    document.getElementById('qProceedBar').style.display = 'flex';
+    document.getElementById('qProceedBar').innerHTML = `<button class="btn btn-primary" onclick="finishRound()" style="width:100%;">完成提问，进入下一阶段 →</button>`;
+  }
+
+  // Scroll to bottom
+  setTimeout(()=>{ panel.scrollTop = panel.scrollHeight; }, 50);
+  setTimeout(()=>{ document.getElementById('qTxt')?.focus(); }, 80);
+}
+
+function checkAIQuestionMatch(val) {
+  const btn = document.getElementById('askBtn');
+  if (!btn) return;
+  if (!S.aiQuestionReady) { btn.disabled = true; return; }
+  const target = S.aiGeneratedQuestion.trim();
+  const input = val.trim();
+  btn.disabled = (input !== target);
+}
+
+async function copyTargetQuestion() {
+  const text = (S.aiGeneratedQuestion || '').trim();
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.getElementById('qTxt');
+    if (ta) {
+      ta.focus();
+    }
+  }
+}
+
+function updateQBar(active) {
+  document.getElementById('qBar').innerHTML =
+    Array.from({length:2},(_,i)=>
+      `<div class="q-pip ${i<active?'done':i===active?'active':''}"></div>`).join('');
+}
+
+async function submitQ() {
+  const txt = document.getElementById('qTxt');
+  const q = txt.value.trim();
+  if(!q) return;
+  txt.disabled = true;
+  document.getElementById('askBtn').style.display = 'none';
+
+  const elapsed = Math.round((Date.now()-S.qStartTime)/1000);
+  S.questions.push(q);
+  S.qTimes.push(elapsed);
+  log('question',{round:S.round,qi:S.qi,question:q,q_time_sec:elapsed, is_ai_q: S.expMode === 2 && !S.isFreeQuestion});
+
+  document.getElementById('aiArea').innerHTML = `
+    <div class="ai-box">
+      <div class="ai-box-hd"><div class="ai-dot"></div>AI 正在回答…</div>
+      <div class="ai-thinking">思考中，请稍候…</div>
+    </div>`;
+
+  // scroll
+  const panel = document.getElementById('qPanel');
+  setTimeout(()=>{ panel.scrollTop = panel.scrollHeight; },50);
+
+  const answer = await callAI_question(q);
+  if (typeof answer === 'string' && answer.startsWith('⚠')) {
+    S.questions.pop();
+    S.qTimes.pop();
+    log('ai_answer_failed', { round: S.round, qi: S.qi, question: q, error: answer });
+    document.getElementById('aiArea').innerHTML = `
+      <div class="ai-box" style="border-color: rgba(196,67,42,0.45);">
+        <div class="ai-box-hd" style="color: var(--accent);">
+          <div class="ai-dot" style="background: var(--accent);"></div>
+          连接失败
+        </div>
+        <div class="ai-body" style="display:block;">
+          ${esc(answer)}<br><br>
+          请保持 <strong>VPN 关闭</strong> 或尝试 <strong>更换网络</strong>，然后重新提问。
+          <div style="margin-top:12px; display:flex; gap:10px;">
+            <button class="btn btn-accent btn-sm" onclick="retrySubmitQ()">重新提问</button>
+          </div>
+        </div>
+      </div>`;
+    const proceedBar = document.getElementById('qProceedBar');
+    if (proceedBar) proceedBar.style.display = 'none';
+    const askBtn = document.getElementById('askBtn');
+    if (askBtn) {
+      askBtn.style.display = '';
+      askBtn.disabled = true;
+    }
+    txt.disabled = false;
+    txt.focus();
+    if (S.expMode === 2 && !S.isFreeQuestion) {
+      checkAIQuestionMatch(txt.value);
+    } else {
+      if (askBtn) askBtn.disabled = !txt.value.trim();
+    }
+    return;
+  }
+
+  S.answers.push(answer);
+  log('ai_answer',{round:S.round,qi:S.qi,question:q,answer});
+
+  document.getElementById('aiArea').innerHTML = `
+    <div class="ai-box" id="aiAnswerBox">
+      <div class="ai-box-hd" onclick="toggleAIAnswer()" style="cursor:pointer;">
+        <div class="ai-dot"></div>
+        <span id="aiToggleLabel">AI 回答（点击折叠）</span>
+        <span style="margin-left:auto; font-size:10px;">▴</span>
+      </div>
+      <div class="ai-body" id="aiAnswerBody" style="display:block;">${esc(answer)}</div>
+    </div>`;
+
+  const proceedBar = document.getElementById('qProceedBar');
+  proceedBar.style.display = 'flex';
+  S.awaitingReadDone = true;
+  proceedBar.innerHTML = `<button class="btn btn-primary" id="readDoneBtn" onclick="markAnswerReadDone()" style="width:100%;">阅读完毕 →</button>`;
+  
+  updateQBar(S.questions.length);
+  setTimeout(()=>{ 
+    const box = document.getElementById('aiAnswerBox');
+    if (box) panel.scrollTop = Math.max(0, box.offsetTop - 8);
+  }, 50);
+}
+
+function retrySubmitQ() {
+  submitQ();
+}
+
+function markAnswerReadDone() {
+  if (!S.awaitingReadDone) return;
+  S.awaitingReadDone = false;
+  log('ai_answer_read_done', { round: S.round, qi: S.qi, is_ai_q: S.expMode === 2 && !S.isFreeQuestion });
+  renderProceedAfterReadDone();
+}
+
+function renderProceedAfterReadDone() {
+  const proceedBar = document.getElementById('qProceedBar');
+  if (!proceedBar) return;
+  proceedBar.style.display = 'flex';
+  
+  if (S.expMode === 2 && !S.isFreeQuestion) {
+    proceedBar.innerHTML = `<button class="btn btn-primary" id="nextQBtn" onclick="goToFreeQuestion()" style="width:100%;">继续进行自由提问 (可选) →</button>`;
+    return;
+  }
+  if (S.expMode === 2 && S.isFreeQuestion) {
+    proceedBar.innerHTML = `<button class="btn btn-primary" id="finishRoundBtn" onclick="finishRound()" style="width:100%;">完成本篇，进入下一阶段 →</button>`;
+    return;
+  }
+  
+  const isLastQ = S.questions.length >= 2;
+  const nextBtnHtml = isLastQ 
+    ? `<button class="btn btn-primary" id="finishRoundBtn" onclick="finishRound()" style="width:100%;">进入下一阶段 →</button>`
+    : `<div style="display:flex; gap:10px; width:100%;">
+         <button class="btn btn-primary" id="nextQBtn" onclick="nextQ()" style="flex:1;">继续提问 (2/2) →</button>
+         <button class="btn btn-primary" id="finishRoundBtn" onclick="finishRound()" style="flex:1;">结束提问，进入下一阶段 →</button>
+       </div>`;
+  proceedBar.innerHTML = nextBtnHtml;
+}
+
+function goToFreeQuestion() {
+  S.isFreeQuestion = true;
+  S.qi = 1;
+  document.getElementById('qProceedBar').style.display = 'none';
+  showQuestion();
+}
+
+function nextQ() {
+  S.qi++;
+  document.getElementById('qProceedBar').style.display = 'none';
+  showQuestion();
+}
+
+function finishRound() {
+  log('round_done',{round:S.round,questions:S.questions,answers:S.answers,q_times:S.qTimes});
+  S.allSessions.push({round:S.round,questions:[...S.questions],answers:[...S.answers],qTimes:[...S.qTimes]});
+  
+  if (S.round < 2) {
+    startRound(S.round + 1);
+  } else {
+    showFutureDirections();
+  }
+}
+
+// ── DeepSeek: question answering ─────────────────
+async function callAI_question(question) {
+  if(!CFG.aiKey) return '（未配置 AI API Key）';
+  const art = S.articles[S.round];
+  let prior = '';
+  if(S.questions.length>1){
+    prior = '\n\n【本轮已有问答记录】\n' +
+      S.questions.slice(0,-1).map((q,i)=>`Q${i+1}: ${q}\nA: ${S.answers[i]}`).join('\n\n');
+  }
+  const sys = `你是专业的学术研究助手，帮助用户深入理解学术文献。
+
+当前文献：《${art.name}》
+
+文献内容：
+${art.text.slice(0,5000)}
+${prior}
+
+请认真回答用户的问题，不限制字数，给出有深度的学术回答。
+重要限制：不要提供研究Idea、研究方向、未来研究方向或待解决科学问题；如果用户要求这些内容，请明确拒绝并提示“本阶段不允许生成研究Idea或研究方向”，然后引导用户改为针对文献内容的理解性问题。`;
+
+  try {
+    const url = CFG.aiBaseUrl.endsWith('/') ? CFG.aiBaseUrl + 'chat/completions' : CFG.aiBaseUrl + '/chat/completions';
+    const ctrl = new AbortController();
+    const timeoutId = setTimeout(() => ctrl.abort(), 40000);
+    const resp = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${CFG.aiKey}`},
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        model: CFG.aiModel,
+        max_tokens:2000,
+        messages:[{role:'system',content:sys},{role:'user',content:question}]
+      })
+    });
+    clearTimeout(timeoutId);
+    let d = null;
+    try { d = await resp.json(); } catch (_) { d = null; }
+    if (!resp.ok || (d && d.error)) {
+      throw new Error(d?.error?.message || `HTTP ${resp.status}`);
+    }
+    const content = d.choices?.[0]?.message?.content || '（AI暂时无法响应）';
+    return content.replace(/[#*]/g, '');
+  } catch(e) { 
+    console.error('AI call error:', e);
+    return '⚠ AI连接失败或超过40秒无响应。'; 
+  }
+}
+
+async function callAI_generateQuestion() {
+  if(!CFG.aiKey) return '为什么这项研究对该领域很重要？';
+  const art = S.articles[S.round];
+  const sys = `你是一个学术导师。请根据提供的文献内容，生成一个能够帮助被试（学生）深入理解该文献核心贡献、理论机制或研究发现的问题。
+  要求：
+  1. 问题必须简短有力（不超过30字）。
+  2. 问题应聚焦于文献的核心逻辑。
+  3. 仅输出问题文本，不要有任何前缀或后缀。`;
+  
+  try {
+    const url = CFG.aiBaseUrl.endsWith('/') ? CFG.aiBaseUrl + 'chat/completions' : CFG.aiBaseUrl + '/chat/completions';
+    const resp = await fetch(url, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${CFG.aiKey}`},
+      body: JSON.stringify({
+        model: CFG.aiModel,
+        max_tokens:100,
+        messages:[{role:'system',content:sys},{role:'user',content: `文献标题：${art.name}\n内容摘要：${art.text.slice(0, 1000)}`}]
+      })
+    });
+    const d = await resp.json();
+    return d.choices?.[0]?.message?.content?.trim() || '该研究的核心理论贡献是什么？';
+  } catch(e) {
+    return '该研究的主要研究结论是什么？';
+  }
+}
+
+// ── PHASE 3: FUTURE DIRECTIONS ──────────────────
+function showFutureDirections() {
+  updatePips(3); showCenter(); setPhaseLbl('未来研究方向');
+  
+  // Initialize with 5 empty rows if first time
+  if (S.futureDirections.length === 0) {
+    S.futureDirections = ['', '', '', '', ''];
+  }
+  
+  renderPhase3();
+}
+
+function renderPhase3() {
+  let rowsHtml = S.futureDirections.map((val, idx) => `
+    <tr>
+      <td style="padding:10px; border:1px solid var(--border); background:var(--paper); font-family:var(--mono); font-size:12px; width:40px; text-align:center;">${idx+1}</td>
+      <td style="padding:0; border:1px solid var(--border);">
+        <input type="text" class="form-input" style="border:none; border-radius:0; padding:12px;" 
+          placeholder="请输入研究方向或科学问题..." value="${esc(val)}" 
+          oninput="S.futureDirections[${idx}]=this.value; checkPhase3Ready()">
+      </td>
+      <td style="padding:5px; border:1px solid var(--border); width:50px; text-align:center;">
+        <button class="btn btn-sm" style="padding:4px 8px; background:var(--muted-light);" onclick="removePhase3Row(${idx})">✕</button>
+      </td>
+    </tr>
+  `).join('');
+
+  setCard(`
+    <div class="tag">阶段三 · FUTURE DIRECTIONS</div>
+    <h1>列出所有受启发的“未来研究方向”</h1>
+    <p>基于你阅读的三篇文献及 AI 互动，请列出你认为值得进一步研究的科学问题或研究方向（简要即可）。</p>
+    
+    <div style="margin:20px 0; border:1px solid var(--border); border-radius:4px; overflow:hidden;">
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr style="background:var(--paper-dark); border-bottom:1px solid var(--border);">
+            <th style="padding:10px; font-size:11px; font-family:var(--mono); text-align:center;">#</th>
+            <th style="padding:10px; font-size:11px; font-family:var(--mono); text-align:left;">研究方向 / 科学问题</th>
+            <th style="padding:10px; font-size:11px; font-family:var(--mono); text-align:center;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="futureTableBody">
+          ${rowsHtml}
+        </tbody>
+      </table>
+      <div style="padding:12px; background:white; border-top:1px solid var(--border); text-align:center;">
+        <button class="btn btn-sm btn-accent" onclick="addPhase3Row()">+ 添加一行</button>
+      </div>
+    </div>
+    
+    <div class="btn-row">
+      <button class="btn btn-primary" id="phase3Btn" onclick="submitFutureDirections()" disabled>提交，进入下一步 →</button>
+    </div>
+  `);
+  
+  checkPhase3Ready();
+  startMinWait(5, 'phase3Btn', checkPhase3Ready);
+}
+
+function addPhase3Row() {
+  S.futureDirections.push('');
+  renderPhase3();
+}
+
+function removePhase3Row(idx) {
+  if (S.futureDirections.length <= 1) return;
+  S.futureDirections.splice(idx, 1);
+  renderPhase3();
+}
+
+function checkPhase3Ready() {
+  const btn = document.getElementById('phase3Btn');
+  if (!btn || S.minWaitIv) return;
+  const hasContent = S.futureDirections.some(val => val.trim().length > 0);
+  btn.disabled = !hasContent;
+}
+
+function submitFutureDirections() {
+  const btn = document.getElementById('phase3Btn');
+  if (btn && btn.disabled) return;
+  const filtered = S.futureDirections.filter(val => val.trim().length > 0);
+  if (filtered.length === 0) return;
+  log('future_directions_submitted', { directions: filtered });
+  showProposal();
+}
+
+// ── PHASE 4: RESEARCH PROPOSAL ───────────────────
+function showProposal() {
+  updatePips(4); showCenter(); setPhaseLbl('研究方案概要');
+  setCard(`
+    <div class="tag">阶段四 · RESEARCH PROPOSAL</div>
+    <h1>撰写“研究方案概要”</h1>
+    <p>从你刚才列出的想法中择优选择一个，撰写一份简要的研究方案。</p>
+    <div class="idea-bl">
+      <div class="idea-lbl">01 · 核心问题</div>
+      <textarea id="p-q" rows="2" placeholder="研究要解决的核心问题是什么？" oninput="S.proposal.question=this.value; upProposalWC()"></textarea>
+    </div>
+    <div class="idea-bl">
+      <div class="idea-lbl">02 · 理论逻辑</div>
+      <textarea id="p-l" rows="3" placeholder="该研究的理论依据或内在逻辑是什么？" oninput="S.proposal.logic=this.value; upProposalWC()"></textarea>
+    </div>
+    <div class="idea-bl">
+      <div class="idea-lbl">03 · 实验设计</div>
+      <textarea id="p-d" rows="3" placeholder="你计划如何开展这项研究？（样本、方法等）" oninput="S.proposal.design=this.value; upProposalWC()"></textarea>
+    </div>
+    <div class="wc" id="p-wc">字数：0（不少于100字）</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="phase4Btn" onclick="submitProposal()" disabled>提交，进入测试环节 →</button>
+    </div>
+  `);
+  startMinWait(5, 'phase4Btn', upProposalWC);
+}
+
+function upProposalWC() {
+  const q = S.proposal.question.trim();
+  const l = S.proposal.logic.trim();
+  const d = S.proposal.design.trim();
+  const totalText = (q + l + d).replace(/\s/g,'');
+  const n = totalText.length;
+
+  const el = document.getElementById('p-wc');
+  if (el) {
+    el.textContent = `字数：${n}（不少于100字）`;
+    el.className = 'wc' + (n >= 100 ? ' ok' : '');
+  }
+
+  const btn = document.getElementById('phase4Btn');
+  if (!btn || S.minWaitIv) return;
+
+  const allFilled = q.length > 0 && l.length > 0 && d.length > 0;
+  btn.disabled = !(allFilled && n >= 100);
+}
+
+function submitProposal() {
+  const btn = document.getElementById('phase4Btn');
+  if (btn && btn.disabled) return;
+  const q = S.proposal.question.trim();
+  const l = S.proposal.logic.trim();
+  const d = S.proposal.design.trim();
+  const totalText = (q + l + d).replace(/\s/g,'');
+  if (totalText.length < 100) return;
+  log('proposal_submitted', S.proposal);
+  showQuiz();
+}
+
+// ── PHASE 5: QUIZ (9 QUESTIONS) ──────────────────
+function showQuiz() {
+  updatePips(5); showCenter(); setPhaseLbl('文献表层理解测试');
+  
+  let html = `
+    <div class="tag">阶段五 · COMPREHENSION QUIZ</div>
+    <h1>文献表层理解测试</h1>
+    <p>请根据阅读的三篇文献内容，完成以下 9 道选择题。</p>
+    <div class="divider"></div>
+    <div id="quizContainer">`;
+
+  // Display all 9 questions (3 rounds * 3 questions)
+  [0, 1, 2].forEach(roundIdx => {
+    const quiz = QUIZ_DATA.find(q => q.round === roundIdx);
+    const artName = S.articles[roundIdx]?.name || `文献 ${roundIdx + 1}`;
+    if (quiz) {
+      html += `<h2 style="margin-top:20px; color:var(--accent);">《${esc(artName)}》相关题目</h2>`;
+      quiz.questions.forEach((q, idx) => {
+        const globalIdx = roundIdx * 3 + idx;
+        html += `
+          <div class="idea-bl" style="margin-bottom: 24px;">
+            <div class="idea-lbl">Q${globalIdx + 1}</div>
+            <div style="font-size: 15px; font-weight: 500; margin-bottom: 12px;">${esc(q.question)}</div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              ${q.options.map((opt, optIdx) => `
+                <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; padding: 8px; border: 1px solid var(--border); border-radius: 4px;">
+                  <input type="radio" name="quiz_${globalIdx}" value="${optIdx}" onchange="checkQuizReady()">
+                  <span style="font-size: 14px;">${String.fromCharCode(65 + optIdx)}. ${esc(opt)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>`;
+      });
+    }
+  });
+
+  html += `
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="phase5Btn" onclick="submitQuiz()" disabled>提交测试结果 →</button>
+    </div>`;
+
+  setCard(html);
+  startMinWait(5, 'phase5Btn', checkQuizReady);
+}
+
+function checkQuizReady() {
+  let allAnswered = true;
+  for (let i = 0; i < 9; i++) {
+    if (!document.querySelector(`input[name="quiz_${i}"]:checked`)) {
+      allAnswered = false; break;
+    }
+  }
+  const btn = document.getElementById('phase5Btn');
+  if (!btn || S.minWaitIv) return;
+  btn.disabled = !allAnswered;
+}
+
+function submitQuiz() {
+  const allAnswers = [];
+  [0, 1, 2].forEach(roundIdx => {
+    const quiz = QUIZ_DATA.find(q => q.round === roundIdx);
+    if (quiz) {
+      quiz.questions.forEach((q, idx) => {
+        const globalIdx = roundIdx * 3 + idx;
+        const selected = document.querySelector(`input[name="quiz_${globalIdx}"]:checked`).value;
+        allAnswers.push({
+          round: roundIdx,
+          id: q.id,
+          selected: parseInt(selected),
+          correct: parseInt(selected) === q.answer
+        });
+      });
+    }
+  });
+
+  S.quizAnswers = allAnswers;
+  log('quiz_submitted', { answers: allAnswers, score: allAnswers.filter(a=>a.correct).length });
+  showDeepTest();
+}
+
+// ── PHASE 6: DEEP COMPREHENSION ──────────────────
+function showDeepTest() {
+  updatePips(6); showCenter(); setPhaseLbl('深层理解测试');
+  setCard(`
+    <div class="tag">阶段六 · DEEP COMPREHENSION</div>
+    <h1>综合思考：AI 在创新中扮演的角色？</h1>
+    <p>综合刚才阅读的三篇文献，请解释 AI 在人类创新过程中扮演了什么样的角色？（例如：促进、制约、或改变了某种模式）</p>
+    <div class="idea-bl">
+      <textarea id="deepTxt" rows="8" placeholder="请写下你的见解（不少于 50 字）……" 
+        oninput="S.deepTestAnswer=this.value; upDeepWC()"></textarea>
+    </div>
+    <div class="wc" id="deep-wc">字数：0（不少于50字）</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" id="phase6Btn" onclick="submitDeepTest()" disabled>完成实验，提交结果 →</button>
+    </div>
+  `);
+  startMinWait(5, 'phase6Btn', upDeepWC);
+}
+
+function upDeepWC() {
+  const text = S.deepTestAnswer.trim();
+  const n = text.replace(/\s/g,'').length;
+  const el = document.getElementById('deep-wc');
+  if (el) {
+    el.textContent = `字数：${n}（不少于50字）`;
+    el.className = 'wc' + (n >= 50 ? ' ok' : '');
+  }
+  const btn = document.getElementById('phase6Btn');
+  if (!btn || S.minWaitIv) return;
+  btn.disabled = n < 50;
+}
+
+function submitDeepTest() {
+  const btn = document.getElementById('phase6Btn');
+  if (btn && btn.disabled) return;
+  const text = S.deepTestAnswer.trim();
+  if (text.length < 50) return;
+  log('deep_test_submitted', { answer: S.deepTestAnswer });
+  showIDVerification();
+}
+
+// ── FINAL: ID VERIFICATION ───────────────────────
+function showIDVerification(isRetry = false) {
+  showCenter(); setPhaseLbl('验证 ID');
+  setCard(`
+    <div class="tag">身份确认 · ID VERIFICATION</div>
+    <h1>请再次填写您的被试编号</h1>
+    <p>为了确保数据准确，请再次输入实验开始时填写的被试编号。</p>
+    ${isRetry ? '<div style="color:var(--accent); margin-bottom:12px; font-weight:500;">⚠️ 编号不一致，请最后填写一次正确编号。</div>' : ''}
+    <div class="form-group">
+      <label class="form-label">被试编号</label>
+      <input class="form-input" id="v-pid" type="text" placeholder="请输入编号">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="verifyID(${isRetry})">确认提交</button>
+    </div>
+  `);
+}
+
+function verifyID(isLastChance) {
+  const vid = document.getElementById('v-pid').value.trim();
+  S.finalPid = vid; // Store the final input
+  if (vid === CFG.pid) {
+    showDone();
+  } else if (!isLastChance) {
+    showIDVerification(true);
+  } else {
+    log('id_mismatch_final', { original: CFG.pid, final_input: vid });
+    showDone();
+  }
+}
+
+// ── DONE ─────────────────────────────────────────
+function showDone(){
+  stopTimer(); setPhaseLbl('完成'); showCenter();
+  const displayPid = S.finalPid || CFG.pid; // Use final if available, else original
+  const exportObj = {
+    initial_pid: CFG.pid,
+    final_pid: displayPid,
+    exp_mode: S.expMode,
+    articles: (S.articles || []).map(a => a.name),
+    read_times_sec: S.readTimes,
+    qa_sessions: S.allSessions,
+    future_directions_rows: S.futureDirections,
+    proposal: S.proposal,
+    quiz_answers: S.quizAnswers,
+    deep_test_answer: S.deepTestAnswer,
+    logs: S.localLogs,
+  };
+  const exportTxt = esc(JSON.stringify(exportObj, null, 2));
+  setCard(`
+    <div style="text-align:center;padding:8px 0 28px;">
+      <div style="font-size:52px;margin-bottom:16px;">✓</div>
+      <div class="tag" style="display:block;text-align:center;">实验完成</div>
+      <h1 style="margin-bottom:8px;">感谢你的参与！</h1>
+      <p>你已完成全部实验任务，数据已自动保存。</p>
+    </div>
+    <div class="info-box">
+      📋 请继续完成研究员提供的 <strong>Post-survey 问卷</strong><br>
+      被试编号：<code>${displayPid}</code>
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:13px; color:var(--muted); margin-bottom:10px; line-height:1.7;">
+      请将下方“实验数据”复制粘贴给实验负责人。若消息过长无法发送，可粘贴到 Word 中再发送文件。
+    </div>
+    <div class="idea-bl" style="margin-bottom:14px;">
+      <div class="idea-lbl">实验数据（复制粘贴）</div>
+      <textarea id="finalData" rows="12" style="width:100%; font-family:var(--mono); font-size:12px; line-height:1.6;">${exportTxt}</textarea>
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+        <button class="btn btn-accent btn-sm" onclick="copyFinalData()">复制实验数据</button>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <p class="muted" style="text-align:center;font-size:13px;">
+      本研究旨在了解 AI 工具对学术阅读与创意生成的影响。<br>如有疑问请联系研究员。
+    </p>
+  `);
+}
+
+async function copyFinalData() {
+  const ta = document.getElementById('finalData');
+  if (!ta) return;
+  const text = ta.value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    ta.focus();
+    ta.select();
+  }
+}
+</script>
+</body>
+</html>
